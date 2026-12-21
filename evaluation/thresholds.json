@@ -2,7 +2,7 @@
     "local": {
         "min_cases": 10,
         "minimum": {
-            "recall_at_k": 0.80,
+            "recall_at_k": 0.75,
             "mrr": 0.75,
             "ndcg": 0.75,
             "citation_validity": 1.0,

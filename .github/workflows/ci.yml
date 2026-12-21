@@ -1,0 +1,56 @@
+name: RAG quality CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+
+  offline:
+    name: Offline tests and regression gate
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 15
+
+    env:
+      APP_MODE: offline
+      LANGSMITH_TRACING: "false"
+
+    steps:
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install -r requirements-test.txt
+
+      - name: Run tests
+        run: |
+          python -m pytest --cov=app --cov=evaluation --cov-fail-under=65
+
+      - name: Run evaluation
+        run: |
+          python -m evaluation.runner --output reports/ci-offline.json
+
+      - name: Run quality gate
+        run: |
+          python -m evaluation.gate reports/ci-offline.json --profile offline --baseline reports/local-baseline.json
+
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: reports/ci-offline.json
