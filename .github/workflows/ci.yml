@@ -38,7 +38,7 @@ jobs:
 
       - name: Run tests
         run: |
-          python -m pytest --cov=app --cov=evaluation --cov-fail-under=45
+          python -m pytest --cov=app --cov=evaluation --cov-fail-under=65
 
       - name: Run evaluation
         run: |
