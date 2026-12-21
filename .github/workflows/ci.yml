@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 15
 
     env:
-      APP_MODE: offline
+      APP_MODE: local
       LANGSMITH_TRACING: "false"
 
     steps:
