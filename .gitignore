@@ -5,7 +5,7 @@ __pycache__/
 .coverage
 coverage.xml
 reports/*.json
-!reports/offline-reference.json
+!reports/local-baseline.json
 !reports/live-baseline.json
 .deepeval/
 htmlcov/
