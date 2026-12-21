@@ -35,7 +35,9 @@ from app.observability import (
 def file_hash(path):
 
     return hashlib.sha256(
-        path.read_bytes()
+        path.read_text(encoding="utf-8")
+        .replace("\r\n", "\n")
+        .encode("utf-8")
     ).hexdigest()
 
 
