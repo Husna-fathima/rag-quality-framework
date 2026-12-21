@@ -1,0 +1,14 @@
+[
+ {"id":"hr-leave","text":"Annual vacation leave entitlement is 21 working days per calendar year."},
+ {"id":"hr-sick","text":"Sick leave entitlement is 10 working days per calendar year."},
+ {"id":"hr-probation","text":"The probation period for new hires is 90 calendar days."},
+ {"id":"hr-remote","text":"Remote work is permitted two days per week with manager approval."},
+ {"id":"it-password","text":"Passwords must contain at least 14 characters."},
+ {"id":"it-incident","text":"Security incidents must be reported to the security team within one hour."},
+ {"id":"finance-expense","text":"Expense reimbursement requests must be submitted within 30 calendar days."},
+ {"id":"finance-travel","text":"Business travel requires written approval from the department head before booking."},
+ {"id":"support-refund","text":"Refund requests are accepted within 14 calendar days of purchase."},
+ {"id":"support-response","text":"Customer support responds to priority tickets within four business hours."},
+ {"id":"it-backup","text":"Database backups are retained for 35 calendar days."},
+ {"id":"hr-training","text":"The annual training allowance is 500 dollars per person."}
+]

@@ -1,0 +1,31 @@
+{
+    "local": {
+        "min_cases": 10,
+        "minimum": {
+            "recall_at_k": 0.80,
+            "mrr": 0.75,
+            "ndcg": 0.75,
+            "citation_validity": 1.0,
+            "answerability_accuracy": 0.80,
+            "safe_abstention": 1.0
+        }
+    },
+    "live": {
+        "min_cases": 10,
+        "minimum": {
+            "recall_at_k": 0.85,
+            "mrr": 0.80,
+            "ndcg": 0.75,
+            "citation_validity": 1.0,
+            "citation_recall": 0.80,
+            "answerability_accuracy": 0.90,
+            "safe_abstention": 1.0,
+            "semantic_coverage": 0.90,
+            "ragas_faithfulness": 0.90,
+            "ragas_context_recall": 0.85,
+            "ragas_context_precision": 0.75,
+            "deepeval_correctness": 0.85,
+            "deepeval_relevance": 0.85
+        }
+    }
+}
