@@ -46,7 +46,7 @@ jobs:
 
       - name: Run quality gate
         run: |
-          python -m evaluation.gate reports/ci-offline.json --profile offline --baseline reports/local-baseline.json
+          python -m evaluation.gate reports/ci-offline.json --profile local --baseline reports/local-baseline.json
 
       - name: Upload evaluation report
         if: always()
