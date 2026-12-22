@@ -1,0 +1,19 @@
+# Extends the actual candidate rather than rebuilding its runtime from scratch.
+ARG CANDIDATE_IMAGE=rag-quality-lab:candidate
+FROM ${CANDIDATE_IMAGE}
+
+USER root
+COPY requirements-eval.txt requirements-test.txt ./
+RUN python -m pip install --no-cache-dir -r requirements-eval.txt -r requirements-test.txt -c constraints.txt \
+    && python -m pip check
+COPY --chown=10001:10001 evaluation ./evaluation
+COPY --chown=10001:10001 tests ./tests
+COPY --chown=10001:10001 scripts ./scripts
+COPY --chown=10001:10001 data/golden.json ./data/golden.json
+COPY --chown=10001:10001 pyproject.toml ./pyproject.toml
+# The approved offline baseline is part of version control; a live baseline is optional.
+COPY --chown=10001:10001 reports/offline-reference.json ./reports/offline-reference.json
+# Copy the approved live baseline in the release workflow via a temporary container,
+# not into the private-data-free runtime image.
+RUN chown 10001:10001 /service /service/reports
+USER 10001:10001

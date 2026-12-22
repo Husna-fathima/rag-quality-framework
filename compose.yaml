@@ -1,0 +1,29 @@
+services:
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.5
+
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  api:
+    build: .
+
+    environment:
+      APP_MODE: local
+      APP_API_KEY: ${APP_API_KEY}
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_BACKEND: server
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+
+    depends_on:
+      - qdrant
+
+    ports:
+      - "127.0.0.1:8000:8000"
+
+volumes:
+  qdrant_data:

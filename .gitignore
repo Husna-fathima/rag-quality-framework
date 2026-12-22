@@ -10,3 +10,4 @@ reports/*.json
 !reports/live-baseline.json
 .deepeval/
 htmlcov/
+reports/release-manifest.json

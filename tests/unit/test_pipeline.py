@@ -414,6 +414,7 @@ def test_live_mode_with_mocked_openai(monkeypatch):
 
     # Arrange
     monkeypatch.setenv("APP_MODE", "live")
+    monkeypatch.delenv("APP_API_KEY", raising=False)
 
     mock_client = Mock()
 

@@ -1,0 +1,114 @@
+name: Qualify and publish RAG release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rag-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Qualify exact candidate image and publish digest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Restrict the evaluation environment to main in GitHub settings.
+    environment: evaluation
+    permissions:
+      contents: read
+      packages: write
+    env:
+      APP_MODE: local
+      APP_API_KEY: ci-only-app-key-not-for-production
+      QDRANT_API_KEY: ci-only-db-key-not-for-production
+      LANGSMITH_TRACING: 'false'
+      RAG_IMAGE: rag-quality-lab:candidate
+      APP_REVISION: ${{ github.sha }}
+      TOP_K: '3'
+      OPENAI_MODEL: gpt-4.1-mini
+      EMBEDDING_MODEL: text-embedding-3-small
+      JUDGE_MODEL: gpt-4.1-mini
+      DEEPEVAL_TELEMETRY_OPT_OUT: 'YES'
+      RAGAS_DO_NOT_TRACK: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the one candidate and its evaluator derivative
+        run: |
+          rm -f reports/live.json reports/release-manifest.json
+          test -f reports/live-baseline.json || { echo "Establish and review a live baseline using the Phase 5 workflow first."; exit 1; }
+          docker compose -p rag-release build api
+          docker build --build-arg CANDIDATE_IMAGE="$RAG_IMAGE" -f Dockerfile.eval -t rag-quality-eval:candidate .
+      - name: Run offline software and regression gates in the evaluator
+        run: |
+          docker run --rm -e APP_MODE=offline -e LANGSMITH_TRACING=false -e TOP_K=3 -e MIN_SCORE=0.20 -e RUN_LOCAL_INTEGRATION=1 -e DEEPEVAL_TELEMETRY_OPT_OUT=YES -e RAGAS_DO_NOT_TRACK=true rag-quality-eval:candidate sh -ec '
+            python -m pytest -q --cov=app --cov=evaluation --cov-fail-under=65
+            python -m evaluation.run --output /tmp/offline.json
+            python -m evaluation.gate /tmp/offline.json --profile offline --baseline reports/offline-reference.json
+            APP_MODE=local python -m evaluation.run --output /tmp/local.json
+            python -m evaluation.gate /tmp/local.json --profile local
+          '
+      - name: Container smoke gate (no model calls)
+        run: |
+          docker compose -p rag-release up -d --no-build --wait --wait-timeout 180
+          python3 scripts/smoke.py --mode local --revision "$APP_REVISION"
+      - name: Evaluate live candidate with Ragas and DeepEval
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          test -n "$OPENAI_API_KEY"
+          mkdir -p reports
+          # The evaluator inherits the exact app and pinned runtime dependencies.
+          docker create --name rag-release-eval --network rag-release_default             -e OPENAI_API_KEY -e APP_MODE=live -e APP_API_KEY -e QDRANT_API_KEY             -e QDRANT_URL=http://qdrant:6333 -e QDRANT_BACKEND=server             -e TOP_K -e MIN_SCORE=0.30 -e OPENAI_MODEL -e EMBEDDING_MODEL             -e JUDGE_MODEL -e LANGSMITH_TRACING=false             -e DEEPEVAL_TELEMETRY_OPT_OUT -e RAGAS_DO_NOT_TRACK             rag-quality-eval:candidate sh -ec '
+              python -m evaluation.run --judges --output /tmp/live.json
+              python -m evaluation.gate /tmp/live.json --profile live --baseline /service/live-baseline.json
+            '
+          docker cp reports/live-baseline.json rag-release-eval:/service/live-baseline.json
+          docker start rag-release-eval
+          result=$(docker wait rag-release-eval)
+          docker logs rag-release-eval
+          docker cp rag-release-eval:/tmp/live.json reports/live.json
+          test "$result" = 0
+      - name: Smoke-test the same runtime image with the evaluated live configuration
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          APP_MODE: live
+          MIN_SCORE: '0.30'
+        run: |
+          docker compose -p rag-release up -d --no-build --wait --wait-timeout 180
+          python3 scripts/smoke.py --mode live --revision "$APP_REVISION"
+      - name: Publish only the qualified image to GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          tag="$registry:sha-$GITHUB_SHA"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$RAG_IMAGE" "$tag"
+          docker push "$tag"
+          digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" | grep -F "$registry@sha256:" | head -1)
+          test -n "$digest"
+          python3 scripts/release_manifest.py create --image "$digest" --revision "$GITHUB_SHA" --report reports/live.json --output reports/release-manifest.json
+          echo "Qualified artifact: $digest" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload live report and successful release manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence
+          path: |
+            reports/live.json
+            reports/release-manifest.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Clean up isolated runner resources
+        if: always()
+        run: |
+          docker compose -p rag-release logs --no-color || true
+          docker rm -f rag-release-eval || true
+          docker compose -p rag-release down -v --remove-orphans || true
+          docker logout ghcr.io || true

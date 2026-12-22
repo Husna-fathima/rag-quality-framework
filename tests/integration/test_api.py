@@ -8,6 +8,7 @@ from app.main import app
 def client(monkeypatch):
 
     monkeypatch.setenv("APP_MODE", "local")
+    monkeypatch.delenv("APP_API_KEY", raising=False)
 
     with TestClient(app) as test_client:
 

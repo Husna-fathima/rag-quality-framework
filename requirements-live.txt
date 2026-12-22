@@ -1,0 +1,5 @@
+-r requirements.txt
+langgraph>=0.2.60,<0.7
+qdrant-client>=1.15,<1.16
+openai>=1.50,<3
+langsmith>=0.3,<1

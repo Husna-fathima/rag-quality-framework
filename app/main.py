@@ -1,4 +1,5 @@
 import os
+import secrets
 import time
 import logging
 
@@ -53,6 +54,7 @@ class Answer(BaseModel):
     abstained: bool
     latency_ms: float
     run_id: str
+    mode: str
 
 
 @asynccontextmanager
@@ -106,6 +108,7 @@ async def lifespan(app):
             retriever = QdrantRetriever(docs)
             generator = None
 
+        app.state.mode = mode
         app.state.pipeline = Pipeline(
             retriever=retriever,
             generator=generator,
@@ -163,13 +166,48 @@ async def monitor_requests(request, call_next):
 
 
 @app.get("/health")
-def health():
+def health(request: Request):
 
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "mode": getattr(
+            request.app.state,
+            "mode",
+            os.getenv("APP_MODE", "local")
+        )
+    }
+
+
+@app.get("/ready")
+def ready(request: Request):
+
+    if getattr(request.app.state, "pipeline", None) is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Service not ready"
+        )
+
+    return {
+        "status": "ready",
+        "mode": getattr(
+            request.app.state,
+            "mode",
+            os.getenv("APP_MODE", "local")
+        )
+    }
 
 
 @app.post("/ask", response_model=Answer)
 def ask(query: Query, request: Request):
+
+    expected_key = os.getenv("APP_API_KEY", "")
+    if expected_key:
+        provided_key = request.headers.get("x-api-key", "")
+        if not secrets.compare_digest(provided_key, expected_key):
+            raise HTTPException(
+                status_code=401,
+                detail="Unauthorized"
+            )
 
     try:
 
@@ -196,5 +234,10 @@ def ask(query: Query, request: Request):
         "citations": result["citations"],
         "abstained": result["abstained"],
         "latency_ms": result["latency_ms"],
-        "run_id": result["run_id"]
+        "run_id": result["run_id"],
+        "mode": getattr(
+            request.app.state,
+            "mode",
+            os.getenv("APP_MODE", "local")
+        )
     }
